@@ -12,7 +12,7 @@ public class Juego {
     static char[][] tablero = new char[5][5];
     static char[][] tableroJugador = new char[5][5];
 
-    private static void inicialitzar() {
+    static void inicialitzar() {
 
         for (int i = 0; i < 5; i++) {
 
@@ -24,12 +24,15 @@ public class Juego {
         }
     }
 
-    private static void carregarBarcos() {
+    static void colocarBarco(char fila, int columna) {
+        int f = fila - 'A';
+        int c = columna - 1;
+        tablero[f][c] = 'B';
+    }
+
+    static void carregarBarcos(BufferedReader br) {
 
         try {
-
-            BufferedReader br = new BufferedReader(
-                    new FileReader("vaixells.txt"));
 
             String linea;
 
@@ -42,10 +45,7 @@ public class Juego {
                     int columna = Character.getNumericValue(
                             linea.charAt(i + 1));
 
-                    int f = fila - 'A';
-                    int c = columna - 1;
-
-                    tablero[f][c] = 'B';
+                    colocarBarco(fila, columna);
                 }
             }
             br.close();
@@ -56,24 +56,67 @@ public class Juego {
         }
     }
 
-    private static void mostrarTablero() {
+    private static void carregarBarcos() {
 
-        System.out.println();
-        System.out.println("  1 2 3 4 5");
+        try {
+
+            BufferedReader br = new BufferedReader(
+                    new FileReader("vaixells.txt"));
+
+            carregarBarcos(br);
+
+        } catch (Exception e) {
+
+            e.printStackTrace();
+        }
+    }
+
+    static String mostrarTablero(char[][] tableroParam) {
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("\n");
+        sb.append("  1 2 3 4 5\n");
 
         for (int i = 0; i < 5; i++) {
 
-            System.out.print((char) ('A' + i) + " ");
+            sb.append((char) ('A' + i)).append(" ");
 
             for (int j = 0; j < 5; j++) {
 
-                System.out.print(tableroJugador[i][j] + " ");
+                sb.append(tableroParam[i][j]).append(" ");
             }
 
-            System.out.println();
+            sb.append("\n");
         }
 
-        System.out.println();
+        sb.append("\n");
+        return sb.toString();
+    }
+
+    private static void mostrarTablero() {
+
+        System.out.print(mostrarTablero(tableroJugador));
+    }
+
+    static boolean esCoordenadaValida(String jugada) {
+        if (jugada.length() != 2) {
+            return false;
+        }
+        char fila = jugada.charAt(0);
+        int columna = Character.getNumericValue(jugada.charAt(1));
+        int f = fila - 'A';
+        int c = columna - 1;
+        return f >= 0 && f <= 4 && c >= 0 && c <= 4;
+    }
+
+    static char disparar(int f, int c) {
+        if (tablero[f][c] == 'B') {
+            tableroJugador[f][c] = 'T';
+            return 'T';
+        } else {
+            tableroJugador[f][c] = 'A';
+            return 'A';
+        }
     }
 
     public static void jugar(int maximoDisparos) {
@@ -119,24 +162,14 @@ public class Juego {
                     continue;
                 }
 
-                char resultado;
+                char resultado = disparar(f, c);
 
-                if (tablero[f][c] == 'B') {
-
-                    tableroJugador[f][c] = 'T';
-
-                    resultado = 'T';
-
+                if (resultado == 'T') {
                     System.out.println("TOCADO");
-
                 } else {
-
-                    tableroJugador[f][c] = 'A';
-
-                    resultado = 'A';
-
                     System.out.println("AGUA");
                 }
+
                 raf.seek(raf.length());
 
                 raf.writeChar(fila);
