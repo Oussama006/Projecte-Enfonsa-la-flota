@@ -1,30 +1,18 @@
 package src;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
 import java.util.Scanner;
-import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
 import org.w3c.dom.Document;
 
 public class Main {
 
-    static Scanner in = new Scanner(System.in);
-
     public static void main(String[] args) {
 
+        Scanner in = InputUtils.getScanner();
+
         try {
-            DocumentBuilderFactory factory =
-                    DocumentBuilderFactory.newInstance();
-
-            DocumentBuilder builder =
-                    factory.newDocumentBuilder();
-
             Document documento =
-                    builder.parse("configuracion.xml");
+                    FileUtils.parseXmlDocument("configuracion.xml");
 
             String titulo =
                     documento.getElementsByTagName("title")
@@ -67,16 +55,9 @@ public class Main {
                                 contraseñaRegister
                         );
 
-                ObjectOutputStream oos =
-                        new ObjectOutputStream(
-                                new FileOutputStream(
-                                        "usuarios.dat"
-                                )
-                        );
-
-                oos.writeObject(usuario);
-
-                oos.close();
+                FileUtils.serializeObject(
+                        "usuarios.dat", usuario
+                );
 
                 System.out.println(
                         "Usuario registrado correctamente."
@@ -93,17 +74,10 @@ public class Main {
             String contraseñaLogin =
                     in.nextLine();
 
-            ObjectInputStream ois =
-                    new ObjectInputStream(
-                            new FileInputStream(
-                                    "usuarios.dat"
-                            )
-                    );
-
             Usuario usuarioLogin =
-                    (Usuario) ois.readObject();
-
-            ois.close();
+                    (Usuario) FileUtils.deserializeObject(
+                            "usuarios.dat"
+                    );
 
             if (!usuarioLogin.getNombre().equals(nombreLogin)
                     ||

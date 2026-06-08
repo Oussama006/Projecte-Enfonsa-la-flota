@@ -7,21 +7,13 @@ import java.util.Scanner;
 
 public class Juego {
 
-    static Scanner in = new Scanner(System.in);
-
-    static char[][] tablero = new char[5][5];
-    static char[][] tableroJugador = new char[5][5];
+    static char[][] tablero = new char[BoardUtils.SIZE][BoardUtils.SIZE];
+    static char[][] tableroJugador = new char[BoardUtils.SIZE][BoardUtils.SIZE];
 
     private static void inicialitzar() {
 
-        for (int i = 0; i < 5; i++) {
-
-            for (int j = 0; j < 5; j++) {
-
-                tablero[i][j] = ' ';
-                tableroJugador[i][j] = ' ';
-            }
-        }
+        BoardUtils.clearBoard(tablero);
+        BoardUtils.clearBoard(tableroJugador);
     }
 
     private static void carregarBarcos() {
@@ -37,15 +29,12 @@ public class Juego {
 
                 for (int i = 0; i < linea.length(); i += 2) {
 
-                    char fila = linea.charAt(i);
+                    int[] coord = BoardUtils.parseCoordinate(
+                            linea.charAt(i),
+                            linea.charAt(i + 1)
+                    );
 
-                    int columna = Character.getNumericValue(
-                            linea.charAt(i + 1));
-
-                    int f = fila - 'A';
-                    int c = columna - 1;
-
-                    tablero[f][c] = 'B';
+                    tablero[coord[0]][coord[1]] = 'B';
                 }
             }
             br.close();
@@ -56,27 +45,9 @@ public class Juego {
         }
     }
 
-    private static void mostrarTablero() {
-
-        System.out.println();
-        System.out.println("  1 2 3 4 5");
-
-        for (int i = 0; i < 5; i++) {
-
-            System.out.print((char) ('A' + i) + " ");
-
-            for (int j = 0; j < 5; j++) {
-
-                System.out.print(tableroJugador[i][j] + " ");
-            }
-
-            System.out.println();
-        }
-
-        System.out.println();
-    }
-
     public static void jugar(int maximoDisparos) {
+
+        Scanner in = InputUtils.getScanner();
 
         inicialitzar();
 
@@ -84,14 +55,14 @@ public class Juego {
 
         try {
             RandomAccessFile raf = new RandomAccessFile(
-                    "juego.dat",
+                    GameRecord.FILE_PATH,
                     "rw");
 
             raf.setLength(0);
 
             for (int dis = 0; dis < maximoDisparos; dis++) {
 
-                mostrarTablero();
+                BoardUtils.displayBoard(tableroJugador);
 
                 System.out.print("Introduce coordenadas (Ej: A1): ");
 
@@ -104,15 +75,15 @@ public class Juego {
                     continue;
                 }
 
-                char fila = jugada.charAt(0);
+                int[] coord = BoardUtils.parseCoordinate(
+                        jugada.charAt(0),
+                        jugada.charAt(1)
+                );
 
-                int columna = Character.getNumericValue(
-                        jugada.charAt(1));
+                int f = coord[0];
+                int c = coord[1];
 
-                int f = fila - 'A';
-                int c = columna - 1;
-
-                if (f < 0 || f > 4 || c < 0 || c > 4) {
+                if (!BoardUtils.isInBounds(f, c)) {
 
                     System.out.println("Fuera del tablero");
                     dis--;
@@ -137,11 +108,13 @@ public class Juego {
 
                     System.out.println("AGUA");
                 }
-                raf.seek(raf.length());
 
-                raf.writeChar(fila);
-                raf.writeInt(columna);
-                raf.writeChar(resultado);
+                char fila = jugada.charAt(0);
+                int columna = Character.getNumericValue(
+                        jugada.charAt(1));
+
+                new GameRecord(fila, columna, resultado)
+                        .write(raf);
             }
 
             raf.close();
@@ -154,21 +127,17 @@ public class Juego {
 
     public static void recuperarPartida() {
 
+        Scanner in = InputUtils.getScanner();
+
         try {
 
-            for (int i = 0; i < 5; i++) {
-
-                for (int j = 0; j < 5; j++) {
-
-                    tableroJugador[i][j] = ' ';
-                }
-            }
+            BoardUtils.clearBoard(tableroJugador);
 
             RandomAccessFile raf = new RandomAccessFile(
-                    "juego.dat",
+                    GameRecord.FILE_PATH,
                     "r");
 
-            long registros = raf.length() / 8;
+            long registros = GameRecord.countRecords(raf);
 
             System.out.println("RECUPERANDO PARTIDA");
 
@@ -179,17 +148,16 @@ public class Juego {
 
                 in.nextLine();
 
-                raf.seek(i * 8);
+                GameRecord record = GameRecord.read(raf, i);
 
-                char fila = raf.readChar();
+                int[] coord = BoardUtils.parseCoordinate(
+                        record.fila,
+                        Character.forDigit(record.columna, 10)
+                );
 
-                int columna = raf.readInt();
+                tableroJugador[coord[0]][coord[1]] = record.resultado;
 
-                char resultado = raf.readChar();
-
-                tableroJugador[fila - 'A'][columna - 1] = resultado;
-
-                mostrarTablero();
+                BoardUtils.displayBoard(tableroJugador);
             }
 
             raf.close();
