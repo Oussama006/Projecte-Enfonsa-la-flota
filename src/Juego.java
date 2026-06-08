@@ -26,16 +26,18 @@ public class Juego {
 
     private static void carregarBarcos() {
 
-        try {
-
-            BufferedReader br = new BufferedReader(
-                    new FileReader("vaixells.txt"));
+        try (BufferedReader br = new BufferedReader(
+                new FileReader("vaixells.txt"))) {
 
             String linea;
 
             while ((linea = br.readLine()) != null) {
 
                 for (int i = 0; i < linea.length(); i += 2) {
+
+                    if (i + 1 >= linea.length()) {
+                        break;
+                    }
 
                     char fila = linea.charAt(i);
 
@@ -45,14 +47,18 @@ public class Juego {
                     int f = fila - 'A';
                     int c = columna - 1;
 
+                    if (f < 0 || f > 4 || c < 0 || c > 4) {
+                        continue;
+                    }
+
                     tablero[f][c] = 'B';
                 }
             }
-            br.close();
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            System.out.println(
+                    "Error al cargar los barcos.");
         }
     }
 
@@ -82,10 +88,9 @@ public class Juego {
 
         carregarBarcos();
 
-        try {
-            RandomAccessFile raf = new RandomAccessFile(
-                    "juego.dat",
-                    "rw");
+        try (RandomAccessFile raf = new RandomAccessFile(
+                "juego.dat",
+                "rw")) {
 
             raf.setLength(0);
 
@@ -105,6 +110,20 @@ public class Juego {
                 }
 
                 char fila = jugada.charAt(0);
+
+                if (fila < 'A' || fila > 'E') {
+
+                    System.out.println("Fila debe ser A-E");
+                    dis--;
+                    continue;
+                }
+
+                if (!Character.isDigit(jugada.charAt(1))) {
+
+                    System.out.println("Columna debe ser 1-5");
+                    dis--;
+                    continue;
+                }
 
                 int columna = Character.getNumericValue(
                         jugada.charAt(1));
@@ -144,11 +163,10 @@ public class Juego {
                 raf.writeChar(resultado);
             }
 
-            raf.close();
-
         } catch (Exception e) {
 
-            e.printStackTrace();
+            System.out.println(
+                    "Error durante la partida.");
         }
     }
 
@@ -164,35 +182,43 @@ public class Juego {
                 }
             }
 
-            RandomAccessFile raf = new RandomAccessFile(
+            try (RandomAccessFile raf = new RandomAccessFile(
                     "juego.dat",
-                    "r");
+                    "r")) {
 
-            long registros = raf.length() / 8;
+                long registros = raf.length() / 8;
 
-            System.out.println("RECUPERANDO PARTIDA");
+                System.out.println("RECUPERANDO PARTIDA");
 
-            for (int i = 0; i < registros; i++) {
+                for (int i = 0; i < registros; i++) {
 
-                System.out.println(
-                        "Pulsa ENTER para siguiente jugada");
+                    System.out.println(
+                            "Pulsa ENTER para siguiente jugada");
 
-                in.nextLine();
+                    in.nextLine();
 
-                raf.seek(i * 8);
+                    raf.seek((long) i * 8);
 
-                char fila = raf.readChar();
+                    char fila = raf.readChar();
 
-                int columna = raf.readInt();
+                    int columna = raf.readInt();
 
-                char resultado = raf.readChar();
+                    char resultado = raf.readChar();
 
-                tableroJugador[fila - 'A'][columna - 1] = resultado;
+                    int f = fila - 'A';
+                    int c = columna - 1;
 
-                mostrarTablero();
+                    if (f < 0 || f > 4 || c < 0 || c > 4) {
+                        System.out.println(
+                                "Dato corrupto, saltando jugada.");
+                        continue;
+                    }
+
+                    tableroJugador[f][c] = resultado;
+
+                    mostrarTablero();
+                }
             }
-
-            raf.close();
 
         } catch (Exception e) {
 

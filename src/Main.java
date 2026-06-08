@@ -1,11 +1,12 @@
 package src;
 
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
+import java.io.FileReader;
+import java.io.FileWriter;
 import java.util.Scanner;
+import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.w3c.dom.Document;
@@ -19,6 +20,21 @@ public class Main {
         try {
             DocumentBuilderFactory factory =
                     DocumentBuilderFactory.newInstance();
+
+            // XXE Prevention
+            factory.setFeature(
+                    "http://apache.org/xml/features/disallow-doctype-decl",
+                    true);
+            factory.setFeature(
+                    "http://xml.org/sax/features/external-general-entities",
+                    false);
+            factory.setFeature(
+                    "http://xml.org/sax/features/external-parameter-entities",
+                    false);
+            factory.setAttribute(
+                    XMLConstants.ACCESS_EXTERNAL_DTD, "");
+            factory.setAttribute(
+                    XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
 
             DocumentBuilder builder =
                     factory.newDocumentBuilder();
@@ -36,7 +52,14 @@ public class Main {
                             documento.getElementsByTagName("max-shots")
                                     .item(0)
                                     .getTextContent()
+                                    .trim()
                     );
+
+            if (maximoDisparos <= 0) {
+                System.out.println(
+                        "Error: max-shots debe ser positivo.");
+                return;
+            }
 
             Configuracion configuracion =
                     new Configuracion(
@@ -57,9 +80,21 @@ public class Main {
                 String nombreRegister =
                         in.nextLine();
 
+                if (nombreRegister.isEmpty()) {
+                    System.out.println(
+                            "El nombre no puede estar vacío.");
+                    return;
+                }
+
                 System.out.print("Contraseña: ");
                 String contraseñaRegister =
                         in.nextLine();
+
+                if (contraseñaRegister.isEmpty()) {
+                    System.out.println(
+                            "La contraseña no puede estar vacía.");
+                    return;
+                }
 
                 Usuario usuario =
                         new Usuario(
@@ -67,16 +102,15 @@ public class Main {
                                 contraseñaRegister
                         );
 
-                ObjectOutputStream oos =
-                        new ObjectOutputStream(
-                                new FileOutputStream(
-                                        "usuarios.dat"
-                                )
-                        );
-
-                oos.writeObject(usuario);
-
-                oos.close();
+                try (BufferedWriter bw = new BufferedWriter(
+                        new FileWriter("usuarios.dat"))) {
+                    bw.write(usuario.getNombre());
+                    bw.newLine();
+                    bw.write(usuario.getSalt());
+                    bw.newLine();
+                    bw.write(usuario.getPasswordHash());
+                    bw.newLine();
+                }
 
                 System.out.println(
                         "Usuario registrado correctamente."
@@ -93,21 +127,28 @@ public class Main {
             String contraseñaLogin =
                     in.nextLine();
 
-            ObjectInputStream ois =
-                    new ObjectInputStream(
-                            new FileInputStream(
-                                    "usuarios.dat"
-                            )
-                    );
+            Usuario usuarioLogin;
 
-            Usuario usuarioLogin =
-                    (Usuario) ois.readObject();
+            try (BufferedReader br = new BufferedReader(
+                    new FileReader("usuarios.dat"))) {
+                String storedName = br.readLine();
+                String storedSalt = br.readLine();
+                String storedHash = br.readLine();
 
-            ois.close();
+                if (storedName == null || storedSalt == null
+                        || storedHash == null) {
+                    System.out.println(
+                            "Datos de usuario corruptos.");
+                    return;
+                }
+
+                usuarioLogin = Usuario.fromStoredCredentials(
+                        storedName, storedSalt, storedHash);
+            }
 
             if (!usuarioLogin.getNombre().equals(nombreLogin)
                     ||
-                    !usuarioLogin.getContraseña().equals(contraseñaLogin)) {
+                    !usuarioLogin.verifyPassword(contraseñaLogin)) {
 
                 System.out.println(
                         "Login incorrecto."
@@ -162,9 +203,15 @@ public class Main {
                 }
             }
 
+        } catch (NumberFormatException e) {
+
+            System.out.println(
+                    "Error: configuración numérica no válida.");
+
         } catch (Exception e) {
 
-            e.printStackTrace();
+            System.out.println(
+                    "Error al iniciar la aplicación.");
         }
     }
 }

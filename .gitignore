@@ -1,0 +1,17 @@
+# Runtime data files (contain credentials / game state)
+usuarios.dat
+juego.dat
+
+# Compiled classes
+*.class
+out/
+bin/
+build/
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+.project
+.classpath
+.settings/
