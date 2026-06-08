@@ -1,7 +1,9 @@
 package src;
 
 import java.io.BufferedReader;
+import java.io.FileNotFoundException;
 import java.io.FileReader;
+import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.util.Scanner;
 
@@ -24,12 +26,10 @@ public class Juego {
         }
     }
 
-    private static void carregarBarcos() {
+    private static void carregarBarcos() throws IOException {
 
-        try {
-
-            BufferedReader br = new BufferedReader(
-                    new FileReader("vaixells.txt"));
+        try (BufferedReader br = new BufferedReader(
+                new FileReader("vaixells.txt"))) {
 
             String linea;
 
@@ -45,14 +45,15 @@ public class Juego {
                     int f = fila - 'A';
                     int c = columna - 1;
 
+                    if (f < 0 || f >= 5 || c < 0 || c >= 5) {
+                        throw new IOException(
+                                "Coordenada de barco fuera del tablero: "
+                                        + fila + columna);
+                    }
+
                     tablero[f][c] = 'B';
                 }
             }
-            br.close();
-
-        } catch (Exception e) {
-
-            e.printStackTrace();
         }
     }
 
@@ -80,12 +81,21 @@ public class Juego {
 
         inicialitzar();
 
-        carregarBarcos();
-
         try {
-            RandomAccessFile raf = new RandomAccessFile(
-                    "juego.dat",
-                    "rw");
+            carregarBarcos();
+        } catch (FileNotFoundException e) {
+            System.out.println(
+                    "Error: No se encuentra el fichero de barcos (vaixells.txt).");
+            return;
+        } catch (IOException e) {
+            System.out.println(
+                    "Error al cargar los barcos: " + e.getMessage());
+            return;
+        }
+
+        try (RandomAccessFile raf = new RandomAccessFile(
+                "juego.dat",
+                "rw")) {
 
             raf.setLength(0);
 
@@ -144,29 +154,34 @@ public class Juego {
                 raf.writeChar(resultado);
             }
 
-            raf.close();
-
-        } catch (Exception e) {
-
-            e.printStackTrace();
+        } catch (FileNotFoundException e) {
+            System.out.println(
+                    "Error: No se puede crear/abrir el fichero de partida (juego.dat).");
+        } catch (IOException e) {
+            System.out.println(
+                    "Error de E/S durante la partida: " + e.getMessage());
         }
     }
 
     public static void recuperarPartida() {
 
-        try {
+        for (int i = 0; i < 5; i++) {
 
-            for (int i = 0; i < 5; i++) {
+            for (int j = 0; j < 5; j++) {
 
-                for (int j = 0; j < 5; j++) {
-
-                    tableroJugador[i][j] = ' ';
-                }
+                tableroJugador[i][j] = ' ';
             }
+        }
 
-            RandomAccessFile raf = new RandomAccessFile(
-                    "juego.dat",
-                    "r");
+        try (RandomAccessFile raf = new RandomAccessFile(
+                "juego.dat",
+                "r")) {
+
+            if (raf.length() == 0) {
+                System.out.println(
+                        "No existe ninguna partida guardada.");
+                return;
+            }
 
             long registros = raf.length() / 8;
 
@@ -179,7 +194,7 @@ public class Juego {
 
                 in.nextLine();
 
-                raf.seek(i * 8);
+                raf.seek((long) i * 8);
 
                 char fila = raf.readChar();
 
@@ -187,17 +202,27 @@ public class Juego {
 
                 char resultado = raf.readChar();
 
-                tableroJugador[fila - 'A'][columna - 1] = resultado;
+                int f = fila - 'A';
+                int c = columna - 1;
+
+                if (f < 0 || f >= 5 || c < 0 || c >= 5) {
+                    System.out.println(
+                            "Error: Datos corruptos en jugada "
+                                    + (i + 1) + ". Abortando recuperación.");
+                    return;
+                }
+
+                tableroJugador[f][c] = resultado;
 
                 mostrarTablero();
             }
 
-            raf.close();
-
-        } catch (Exception e) {
-
+        } catch (FileNotFoundException e) {
             System.out.println(
-                    "No existe ninguna partida guardada");
+                    "No existe ninguna partida guardada.");
+        } catch (IOException e) {
+            System.out.println(
+                    "Error al leer la partida guardada: " + e.getMessage());
         }
     }
 }
